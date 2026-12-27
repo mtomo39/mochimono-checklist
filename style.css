@@ -17,7 +17,7 @@ html,body{
   font-family:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
 }
 
-#app{ max-width:520px; margin:0 auto; padding:0 16px 40px; }
+#app{ max-width:520px; margin:0 auto; padding:0 16px 88px; }
 
 .hidden{ display:none !important; }
 
@@ -263,3 +263,17 @@ html,body{
   color:var(--accent); font-size:1rem; font-family:inherit;
 }
 .dialog-btn.danger{ color:#FF3B30; }
+
+/* ---- 削除の取り消し ---- */
+.undo-bar{
+  position:fixed; left:16px; right:16px; bottom:calc(16px + env(safe-area-inset-bottom));
+  max-width:488px; margin:0 auto; padding:4px 6px 4px 16px;
+  display:flex; align-items:center; gap:12px;
+  border-radius:12px; background:#3A3A3C; color:#fff; font-size:.9rem;
+  box-shadow:0 4px 16px rgba(0,0,0,0.25);
+}
+#undo-text{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#btn-undo{
+  flex-shrink:0; min-height:44px; padding:0 12px; cursor:pointer;
+  background:none; border:none; color:#64B5FF; font-size:.95rem; font-weight:600; font-family:inherit;
+}

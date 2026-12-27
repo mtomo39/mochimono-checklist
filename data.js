@@ -221,6 +221,13 @@ function openStorage(storage, now){
   return { state, brokenKey, canSave };
 }
 
+// arr から取り除き、元の位置へ戻す関数を返す
+function takeOut(arr, id){
+  const idx = arr.findIndex(x => x.id === id);
+  const [taken] = arr.splice(idx, 1);
+  return () => { arr.splice(Math.min(idx, arr.length), 0, taken); };
+}
+
 // idやチェック状態を除いた、テンプレートの名前と構成
 function templateContent(tmpl){
   const content = n => [n.name, n.note, n.children.map(content)];
@@ -244,6 +251,6 @@ function overwriteImport(state, imported){
 if(typeof module !== 'undefined'){
   module.exports = {
     STORAGE_KEY, BROKEN_KEY_PREFIX, LIST_COLORS, uid, newNode, cloneNodeFresh, locate, syncCheckedUpward, countAll,
-    normalizeData, openStorage, appendImport, overwriteImport
+    normalizeData, openStorage, appendImport, overwriteImport, takeOut
   };
 }

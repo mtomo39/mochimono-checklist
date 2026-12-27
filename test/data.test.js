@@ -196,3 +196,29 @@ test('書き出しに、v17が知らない項目がない', () => {
   only(s, allowed.root);
   [...s.lists, ...s.templates].forEach(g => { only(g, allowed.group); g.items.forEach(walk); });
 });
+
+test('取り除いた要素を元の位置に戻せる', () => {
+  for(const id of ['a', 'b', 'c']){
+    const arr = [{ id:'a' }, { id:'b' }, { id:'c' }];
+    const restore = D.takeOut(arr, id);
+    assert.equal(arr.some(x => x.id === id), false);
+    restore();
+    assert.deepEqual(arr.map(x => x.id), ['a', 'b', 'c']);
+  }
+});
+
+test('取り除いた後に件数が減っても戻せる', () => {
+  const arr = [{ id:'a' }, { id:'b' }, { id:'c' }];
+  const restore = D.takeOut(arr, 'c');
+  arr.length = 0;
+  restore();
+  assert.deepEqual(arr, [{ id:'c' }]);
+});
+
+test('戻しても、取り除いた後の変更は残る', () => {
+  const arr = [{ id:'a', checked:false }, { id:'b' }];
+  const restore = D.takeOut(arr, 'b');
+  arr[0].checked = true;
+  restore();
+  assert.deepEqual(arr, [{ id:'a', checked:true }, { id:'b' }]);
+});

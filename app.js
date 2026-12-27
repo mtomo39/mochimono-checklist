@@ -85,6 +85,37 @@ const detailTitle = document.getElementById('detail-title');
 const progressFill = document.getElementById('progress-fill');
 const progressLabel = document.getElementById('progress-label');
 
+// ===== 削除の取り消し(直前の1件だけ) =====
+const undoBar = document.getElementById('undo-bar');
+const undoText = document.getElementById('undo-text');
+let undoRestore = null;
+let undoTimer = null;
+
+function clearUndo(){
+  clearTimeout(undoTimer);
+  undoRestore = null;
+  undoBar.classList.add('hidden');
+}
+function offerUndo(name, restore){
+  clearUndo();
+  undoRestore = restore;
+  undoText.textContent = `「${name}」を削除したよ`;
+  undoBar.classList.remove('hidden');
+  undoTimer = setTimeout(clearUndo, 6000);
+}
+document.getElementById('btn-undo').addEventListener('click', ()=>{
+  if(!undoRestore) return;
+  undoRestore();
+  clearUndo();
+  save();
+  if(state.currentListId){
+    renderDetail();
+  }else{
+    renderLists();
+    if(!templatePicker.classList.contains('hidden')) renderTemplatePicker();
+  }
+});
+
 // ===== 画面遷移 =====
 function showLists(){
   state.currentListId = null;
@@ -164,10 +195,9 @@ function renderLists(){
     });
     row.querySelector('.lr-del').addEventListener('click', (e)=>{
       e.stopPropagation();
-      if(confirm(`「${list.name}」を削除する?`)){
-        state.lists = state.lists.filter(l=>l.id!==list.id);
-        save(); renderLists();
-      }
+      const restore = takeOut(state.lists, list.id);
+      save(); renderLists();
+      offerUndo(list.name, restore);
     });
     listsContainer.appendChild(row);
   });
@@ -251,10 +281,9 @@ function renderTemplatePicker(){
       });
       row.querySelector('.lr-del').addEventListener('click', (e)=>{
         e.stopPropagation();
-        if(confirm(`テンプレート「${tmpl.name}」を削除する?`)){
-          state.templates = state.templates.filter(t=>t.id!==tmpl.id);
-          save(); renderTemplatePicker();
-        }
+        const restore = takeOut(state.templates, tmpl.id);
+        save(); renderTemplatePicker();
+        offerUndo(tmpl.name, restore);
       });
       templatePicker.appendChild(row);
     });
@@ -400,13 +429,16 @@ function renderNode(node, list, depth, isCheckMode){
     });
   }
 
-  row.querySelector('.act-del').addEventListener('click', ()=>{
-    if(hasChildren && !confirm(`「${node.name}」を削除する?(子項目も全部消えるよ)`)) return;
-    const l2 = locate(list, node.id);
-    const parentId = l2.parent ? l2.parent.id : null;
-    l2.arr.splice(l2.idx, 1);
-    if(parentId) syncCheckedUpward(list, parentId);
+  row.querySelector('.act-del').addEventListener('click', (e)=>{
+    e.stopPropagation(); // 消した項目を選択状態にしない
+    const { arr, parent } = locate(list, node.id);
+    const restore = takeOut(arr, node.id);
+    if(parent) syncCheckedUpward(list, parent.id);
     save(); renderDetail();
+    offerUndo(node.name, ()=>{
+      restore();
+      if(parent) syncCheckedUpward(list, parent.id);
+    });
   });
 
   wrap.appendChild(row);
@@ -567,6 +599,7 @@ document.getElementById('file-import').addEventListener('change', async (e)=>{
 
 function finishImport(apply){
   apply(state, pendingImport);
+  clearUndo(); // リストの配列が入れ替わるので、前の削除はもう戻せない
   importDialog.close();
   save(); showLists();
 }
