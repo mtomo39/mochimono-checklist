@@ -1,7 +1,5 @@
 // ===== 持ち物チェックリスト app.js =====
 const APP_VERSION = 'v17';
-const STORAGE_KEY = 'packing-checklists-v1';
-const LIST_COLORS = ['#FF9500','#007AFF','#34C759','#AF52DE','#FF3B30','#5AC8FA','#FFCC00','#FF2D55'];
 
 // インポートしたJSONのcolorフィールドをそのままHTMLに埋め込むと属性エスケープの危険があるため、
 // 正しいカラーコード(#RRGGBB)かどうかを必ず検証してから使う
@@ -9,189 +7,74 @@ function sanitizeHexColor(c){
   return (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : null;
 }
 
-const uid = () => Math.random().toString(36).slice(2, 10);
-
 let selectedNodeId = null; // 今タップして選択中の項目(この項目だけ操作ボタンを表示する)
 
-/** state = { lists: [ {id,name,color,filter,items:[node,...]} ] , currentListId } */
-const _loaded = load();
-let state = _loaded || { lists: [], currentListId: null, templates: [] };
-if(!state.templates) state.templates = []; // 既存データにtemplatesが無い場合の後方互換
-if(!_loaded){
-  // 初回起動時だけ、使い方がわかるサンプルリストを1つ用意しておく
-  state.lists.push(buildTutorialList());
-  save();
-}
-
-// 「旅行の持ち物」テンプレートを最初から1つ入れておく(すでに入っていれば何もしない)
-const DEFAULT_TRAVEL_TEMPLATE_ID = 'tmpl-travel-default';
-if(!state.templates.some(t => t.id === DEFAULT_TRAVEL_TEMPLATE_ID)){
-  state.templates.push(buildDefaultTravelTemplate());
-  save();
-}
-
-// テンプレート内のノードを手早く組み立てるためのヘルパー
-function tn(name, children=[]){
-  return { id:uid(), name, note:'', checked:false, collapsed:false, children };
-}
-
-function buildDefaultTravelTemplate(){
-  return {
-    id: DEFAULT_TRAVEL_TEMPLATE_ID,
-    name: '旅行の持ち物',
-    items: [
-      tn('iPhone', [
-        tn('iPhone'),
-        tn('充電アダプタ'),
-        tn('ライトニングケーブル'),
-        tn('モバイルバッテリー'),
-        tn('TYPE-Cケーブル'),
-      ]),
-      tn('衛生品', [
-        tn('歯ブラシ'), tn('歯磨き粉'), tn('デンタルフロス'), tn('歯間ブラシ'),
-        tn('マスク'), tn('ハンカチ'), tn('ポケットティッシュ'), tn('クシ'),
-      ]),
-      tn('薬', [
-        tn('ロキソプロフェン'), tn('太田胃酸'), tn('葛根湯'),
-        tn('正露丸'), tn('虫刺され'), tn('酔い止め'),
-      ]),
-      tn('着替え', [
-        tn('下着✖️泊数'), tn('靴下✖️泊数✖️2'),
-      ]),
-      tn('財布'),
-      tn('メガネケース'),
-      tn('メガネ'),
-      tn('腕時計'),
-      tn('折り畳み傘'),
-      tn('数珠'),
-      tn('礼服（法事）', [
-        tn('礼服'), tn('ベルト'), tn('ワイシャツ'), tn('インナー白'),
-        tn('ネクタイ黒'), tn('ハンカチ白'), tn('靴下'), tn('革靴'), tn('フクサ'),
-      ]),
-    ]
-  };
-}
-
-function buildTutorialList(){
-  const list = { id:uid(), name:'使い方ガイド(サンプル)', color:LIST_COLORS[0], filter:'all', mode:'edit', items:[] };
-
-  const hierarchyDemo = newNode('階層のサンプル(▼を押して開いてみて)');
-  const child1 = newNode('子項目1: 「⇥」ボタンで前の項目の子にできるよ');
-  const child2 = newNode('子項目2: 「⇤」ボタンで階層をひとつ戻せるよ');
-  const grandchild = newNode('孫項目: こうやってさらに深い階層も作れるよ');
-  child1.children.push(grandchild);
-  hierarchyDemo.children.push(child1, child2);
-
-  const featuresDemo = newNode('べんりな機能まとめ');
-  featuresDemo.children.push(
-    newNode('上のバーで「すべて/未チェック」を切り替えられるよ'),
-    newNode('「すべてチェック」「すべて解除」でリスト全体をリセットできるよ'),
-    newNode('「書き出し(JSON)」でバックアップ、「読み込み」で復元できるよ')
-  );
-
-  list.items.push(
-    newNode('◯をタップするとチェックできるよ(子階層も連動するよ)'),
-    newNode('文字をタップすると名前をその場で編集できるよ'),
-    hierarchyDemo,
-    featuresDemo,
-    newNode('このリストは削除してOK。自分の持ち物リストを作ろう!')
-  );
-  return list;
-}
-
-function load(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  }catch(e){ console.error('load failed', e); return null; }
-}
-function save(){
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch(e){ console.error('save failed', e); }
-}
-
-function newNode(name='', note=''){
-  return { id:uid(), name, note, checked:false, collapsed:false, children:[] };
-}
-
-// テンプレートから複製する時用: 新しいidを振り、チェック状態はまっさらにする
-function cloneNodeFresh(node){
-  return {
-    id: uid(),
-    name: node.name,
-    note: node.note || '',
-    checked: false,
-    collapsed: false,
-    children: node.children.map(cloneNodeFresh)
-  };
-}
+/** state = { lists: [ {id,name,color,filter,mode,items:[node,...]} ] , currentListId, templates } */
+const { state, canSave } = openStorage(localStorage, Date.now());
 
 function findList(id){ return state.lists.find(l => l.id===id); }
 
-function findNode(nodes, id){
-  for(const n of nodes){
-    if(n.id===id) return n;
-    const found = findNode(n.children, id);
-    if(found) return found;
-  }
-  return null;
-}
-
-// node の { 所属している配列, その配列内でのindex, 親ノード(ルート直下ならnull) } を探す
-function locate(list, id){
-  function search(nodes, parent){
-    for(let i=0;i<nodes.length;i++){
-      if(nodes[i].id === id) return { arr: nodes, idx: i, parent };
-      const found = search(nodes[i].children, nodes[i]);
-      if(found) return found;
-    }
-    return null;
-  }
-  return search(list.items, null);
-}
-
-function setCheckedRecursive(node, value){
-  node.checked = value;
-  node.children.forEach(c => setCheckedRecursive(c, value));
-}
-
-// あるノードから上へ辿りながら、「直下の子が全部チェック済みか」に基づいて
-// 親のチェック状態を自動的に揃えていく(子が全部揃えば親もON、揃わなければ親はOFF)
-function syncCheckedUpward(list, nodeId){
-  let current = findNode(list.items, nodeId);
-  while(current){
-    if(current.children.length > 0){
-      current.checked = current.children.every(c => c.checked);
-    }
-    const loc = locate(list, current.id);
-    current = loc.parent;
+let saveFailed = false;
+function save(){
+  if(!canSave) return false; // 読めなかった元のデータを上書きしない
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if(saveFailed){ saveFailed = false; showStartupNotice(); }
+    return true;
+  }catch(e){
+    console.error('save failed', e);
+    saveFailed = true;
+    showNotice('保存できなかったよ。書き出しでバックアップしてね。', [{ label:'書き出し', onClick:exportState }]);
+    return false;
   }
 }
 
-function countDirect(node){
-  const total = node.children.length;
-  const checked = node.children.filter(c=>c.checked).length;
-  return { total, checked };
+// ===== 画面上部のお知らせ =====
+const noticeEl = document.getElementById('notice');
+function hideNotice(){ noticeEl.classList.add('hidden'); }
+function showNotice(text, buttons){
+  const p = document.createElement('p');
+  p.textContent = text;
+  noticeEl.replaceChildren(p, ...buttons.map(({ label, onClick })=>{
+    const b = document.createElement('button');
+    b.className = 'mini-btn';
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  }));
+  noticeEl.classList.remove('hidden');
 }
 
-// 末端(子を持たない項目)だけを数える。親(カテゴリ)は数に含めない方が実態に合う
-function countAll(nodes){
-  let total=0, checked=0;
-  nodes.forEach(n=>{
-    if(n.children.length === 0){
-      total++; if(n.checked) checked++;
-    }else{
-      const sub = countAll(n.children);
-      total += sub.total; checked += sub.checked;
-    }
-  });
-  return { total, checked };
+// 読めなかった保存データが残っていれば知らせる
+function showStartupNotice(){
+  if(!canSave){
+    showNotice('前のデータを読めなかったよ。元のデータを守るため、今回は保存しないよ。', [
+      { label:'元のデータを書き出し', onClick:()=> downloadText(localStorage.getItem(STORAGE_KEY), 'packing-checklists-broken.txt') }
+    ]);
+    return;
+  }
+  const key = Object.keys(localStorage).find(k => k.startsWith(BROKEN_KEY_PREFIX));
+  if(!key){ hideNotice(); return; }
+  showNotice('前のデータを読めなかったので、別の場所に残してあるよ。', [
+    { label:'書き出し', onClick:()=> downloadText(localStorage.getItem(key), 'packing-checklists-broken.txt') },
+    { label:'破棄', onClick:()=>{
+      if(confirm('残してある前のデータを破棄する?(元に戻せないよ)')){
+        localStorage.removeItem(key);
+        showStartupNotice();
+      }
+    } }
+  ]);
 }
 
-function nodeHasVisibleDescendant(node){
-  if(!node.checked) return true;
-  return node.children.some(nodeHasVisibleDescendant);
+function downloadText(text, filename){
+  const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
+function exportState(){ downloadText(JSON.stringify(state, null, 2), 'packing-checklists.json'); }
 
 // ===== DOM refs =====
 const viewLists = document.getElementById('view-lists');
@@ -665,15 +548,7 @@ document.getElementById('btn-uncheck-all-list').addEventListener('click', ()=>{
 });
 
 // ===== 書き出し / 読み込み =====
-document.getElementById('btn-export').addEventListener('click', ()=>{
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'packing-checklists.json';
-  a.click();
-  URL.revokeObjectURL(url);
-});
+document.getElementById('btn-export').addEventListener('click', exportState);
 
 document.getElementById('file-import').addEventListener('change', (e)=>{
   const file = e.target.files[0];
@@ -708,4 +583,5 @@ if('serviceWorker' in navigator){
 // ===== 初期表示 =====
 const versionEl = document.getElementById('app-version');
 if(versionEl) versionEl.textContent = APP_VERSION;
+showStartupNotice();
 showLists();

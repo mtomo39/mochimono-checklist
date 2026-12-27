@@ -21,6 +21,14 @@ html,body{
 
 .hidden{ display:none !important; }
 
+/* ---- 画面上部のお知らせ ---- */
+.notice{
+  margin-top:12px; padding:12px 14px; border-radius:var(--radius);
+  background:#FFF4CE; font-size:.88rem;
+}
+.notice p{ margin:0 0 8px; }
+.notice .mini-btn{ font-size:.88rem; padding:6px 0; margin-right:20px; }
+
 /* ---- ラージタイトル ---- */
 .large-title-bar{ padding:6px 4px 12px; }
 .large-title-bar h1{
