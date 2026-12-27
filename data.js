@@ -63,6 +63,8 @@ function buildTutorialList(){
   const featuresDemo = newNode('べんりな機能まとめ');
   featuresDemo.children.push(
     newNode('上のバーで「すべて/未チェック」を切り替えられるよ'),
+    newNode('名前の入力中に改行を押すと、次の項目を続けて追加できるよ'),
+    newNode('まちがえて削除しても、すぐなら「元に戻す」で戻せるよ'),
     newNode('「すべてチェック」「すべて解除」でリスト全体をリセットできるよ'),
     newNode('「書き出し(JSON)」でバックアップ、「読み込み」で復元できるよ')
   );

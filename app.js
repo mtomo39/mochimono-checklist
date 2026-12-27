@@ -1,5 +1,5 @@
 // ===== 持ち物チェックリスト app.js =====
-const APP_VERSION = 'v17';
+const APP_VERSION = 'v18'; // 更新時は sw.js の CACHE_NAME も揃える
 
 // インポートしたJSONのcolorフィールドをそのままHTMLに埋め込むと属性エスケープの危険があるため、
 // 正しいカラーコード(#RRGGBB)かどうかを必ず検証してから使う
