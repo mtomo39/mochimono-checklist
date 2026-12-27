@@ -221,9 +221,29 @@ function openStorage(storage, now){
   return { state, brokenKey, canSave };
 }
 
+// idやチェック状態を除いた、テンプレートの名前と構成
+function templateContent(tmpl){
+  const content = n => [n.name, n.note, n.children.map(content)];
+  return JSON.stringify([tmpl.name, tmpl.items.map(content)]);
+}
+
+// imported は normalizeData を通したもの。重複したidは後ろに足した側だけ振り直される
+function appendImport(state, imported){
+  const known = new Set(state.templates.map(templateContent));
+  const added = (imported.templates || []).filter(t => !known.has(templateContent(t)));
+  const merged = normalizeData({ lists:[...state.lists, ...imported.lists], templates:[...state.templates, ...added] });
+  state.lists = merged.lists;
+  state.templates = merged.templates;
+}
+
+function overwriteImport(state, imported){
+  state.lists = imported.lists;
+  if(imported.templates) state.templates = imported.templates; // 古い版のJSONにはないので、今のものを残す
+}
+
 if(typeof module !== 'undefined'){
   module.exports = {
     STORAGE_KEY, BROKEN_KEY_PREFIX, LIST_COLORS, uid, newNode, cloneNodeFresh, locate, syncCheckedUpward, countAll,
-    normalizeData, openStorage
+    normalizeData, openStorage, appendImport, overwriteImport
   };
 }

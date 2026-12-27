@@ -550,28 +550,31 @@ document.getElementById('btn-uncheck-all-list').addEventListener('click', ()=>{
 // ===== 書き出し / 読み込み =====
 document.getElementById('btn-export').addEventListener('click', exportState);
 
-document.getElementById('file-import').addEventListener('change', (e)=>{
+const importDialog = document.getElementById('import-dialog');
+let pendingImport = null; // 検査が済み、追加か上書きかの選択を待っているデータ
+
+document.getElementById('file-import').addEventListener('change', async (e)=>{
   const file = e.target.files[0];
   if(!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try{
-      const imported = JSON.parse(reader.result);
-      if(!imported.lists) throw new Error('形式が違うよ');
-      if(confirm('今のデータに追加する?(キャンセルで全部上書き)')){
-        state.lists.push(...imported.lists);
-        if(imported.templates) state.templates.push(...imported.templates);
-      }else{
-        state.lists = imported.lists;
-        state.templates = imported.templates || [];
-      }
-      save(); showLists();
-    }catch(err){
-      alert('読み込みに失敗したよ: ' + err.message);
-    }
-  };
-  reader.readAsText(file);
+  try{
+    pendingImport = normalizeData(JSON.parse(await file.text()));
+    importDialog.showModal();
+  }catch(err){
+    alert('読み込みに失敗したよ。今のデータはそのままだよ: ' + err.message);
+  }
+  e.target.value = ''; // 同じファイルを続けて選べるようにする
 });
+
+function finishImport(apply){
+  apply(state, pendingImport);
+  importDialog.close();
+  save(); showLists();
+}
+document.getElementById('btn-import-append').addEventListener('click', ()=> finishImport(appendImport));
+document.getElementById('btn-import-overwrite').addEventListener('click', ()=>{
+  if(confirm('今のリストを全部消して置き換える?')) finishImport(overwriteImport);
+});
+document.getElementById('btn-import-cancel').addEventListener('click', ()=> importDialog.close());
 
 // ===== Service Worker 登録 =====
 if('serviceWorker' in navigator){

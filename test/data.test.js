@@ -140,3 +140,59 @@ test('退避にも失敗したら保存を止める', () => {
   assert.equal(r.brokenKey, null);
   assert.equal(st.getItem(KEY), '{broken');
 });
+
+test('自分の書き出しを追加しても、別のコピーになる', () => {
+  const s = v17();
+  D.appendImport(s, D.normalizeData(v17()));
+  assert.equal(s.lists.length, 4);
+  assertUniqueIds(s);
+  assert.equal(s.lists[2].items[0].collapsed, true);
+  assert.equal(s.lists[2].items[0].children[0].checked, true);
+  assert.equal(s.lists[2].mode, 'check');
+  assert.deepEqual(s.lists.slice(0, 2), v17().lists);
+});
+
+test('追加では、名前と構成が同じテンプレートを増やさない', () => {
+  const s = v17();
+  const imported = v17();
+  imported.templates[0].id = 'other';
+  imported.templates[0].items[0].id = 'other2';
+  D.appendImport(s, imported);
+  assert.equal(s.templates.length, 1);
+  imported.templates[0].items[0].name = '印鑑';
+  D.appendImport(s, imported);
+  assert.equal(s.templates.length, 2);
+  assertUniqueIds(s);
+});
+
+test('templatesのないJSONも追加できる', () => {
+  const s = v17(); const old = v17(); delete old.templates;
+  D.appendImport(s, old);
+  assert.equal(s.templates.length, 1);
+});
+
+test('templatesのないJSONで上書きすると、今のテンプレートが残る', () => {
+  const s = v17();
+  D.overwriteImport(s, { lists:[{ id:'z', name:'新', filter:'all', mode:'edit', items:[] }] });
+  assert.deepEqual(s.lists.map(l => l.name), ['新']);
+  assert.deepEqual(s.templates, v17().templates);
+});
+
+test('templatesが空のJSONで上書きすると、空になる', () => {
+  const s = v17();
+  D.overwriteImport(s, { lists:[], templates:[] });
+  assert.deepEqual(s.templates, []);
+});
+
+test('書き出しに、v17が知らない項目がない', () => {
+  const s = D.openStorage(fakeStorage({ [KEY]: JSON.stringify(v17()) }), 1).state;
+  D.appendImport(s, v17());
+  const allowed = {
+    root:['lists', 'currentListId', 'templates'], group:['id', 'name', 'color', 'filter', 'mode', 'items'],
+    node:['id', 'name', 'note', 'checked', 'collapsed', 'children']
+  };
+  const only = (o, keys) => assert.deepEqual(Object.keys(o).filter(k => !keys.includes(k)), []);
+  const walk = n => { only(n, allowed.node); n.children.forEach(walk); };
+  only(s, allowed.root);
+  [...s.lists, ...s.templates].forEach(g => { only(g, allowed.group); g.items.forEach(walk); });
+});
