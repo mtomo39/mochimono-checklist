@@ -126,6 +126,9 @@ function commitEditing(){
   if(active && active.isContentEditable) active.blur();
 }
 
+// 入力の途中でアプリを切り替えて、そのまま終了されても、名前を失わない
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) commitEditing(); });
+
 function addDraft(list, arr, idx, parent){
   commitEditing();
   const node = newNode();
@@ -303,6 +306,7 @@ document.getElementById('btn-toggle-mode').addEventListener('click', ()=>{
 const templatePicker = document.getElementById('template-picker');
 
 document.getElementById('btn-save-template').addEventListener('click', ()=>{
+  commitEditing();
   const list = findList(state.currentListId);
   if(!list) return;
   const name = prompt('テンプレート名は?', list.name);
@@ -454,20 +458,23 @@ function renderNode(node, list, depth, isCheckMode){
   }
 
   // チェックの切り替え(子階層へは強制的に、親階層へは「全部揃ったか」で連動する)
-  row.querySelector('.check-circle').addEventListener('click', ()=>{
+  const toggleCheck = ()=>{
+    commitEditing();
+    if(!locate(list, node.id)) return; // 空の新規項目は、入力を終えた時点で消えている
     setCheckedRecursive(node, !node.checked);
     syncCheckedUpward(list, node.id);
+    if(!isCheckMode) selectedNodeId = node.id;
     save(); renderDetail();
+  };
+  row.querySelector('.check-circle').addEventListener('click', (e)=>{
+    e.stopPropagation(); // 描き直す前の古い行で選択処理が動くのを防ぐ
+    toggleCheck();
   });
 
   // 項目名のインライン編集(チェックモードでは編集の代わりにチェック切り替えにする)
   const nameEl = row.querySelector('.node-name');
   if(isCheckMode){
-    nameEl.addEventListener('click', ()=>{
-      setCheckedRecursive(node, !node.checked);
-      syncCheckedUpward(list, node.id);
-      save(); renderDetail();
-    });
+    nameEl.addEventListener('click', toggleCheck);
   }else{
     nameEl.addEventListener('blur', ()=>{
       if(!locate(list, node.id)) return; // すでに消した項目
@@ -610,11 +617,13 @@ document.querySelectorAll('.seg-btn').forEach(btn=>{
 });
 
 document.getElementById('btn-check-all-list').addEventListener('click', ()=>{
+  commitEditing();
   const list = findList(state.currentListId);
   list.items.forEach(n => setCheckedRecursive(n, true));
   save(); renderDetail();
 });
 document.getElementById('btn-uncheck-all-list').addEventListener('click', ()=>{
+  commitEditing();
   const list = findList(state.currentListId);
   list.items.forEach(n => setCheckedRecursive(n, false));
   save(); renderDetail();
