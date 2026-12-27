@@ -116,8 +116,65 @@ document.getElementById('btn-undo').addEventListener('click', ()=>{
   }
 });
 
+// ===== 項目の追加と編集 =====
+// まだ名前のない新規項目: id -> 追加する前の親のチェック状態
+const drafts = new Map();
+
+// 入力中の名前を確定する。iPhoneではボタンを押しても入力欄のblurが起きないため、描き直す前に必ず呼ぶ
+function commitEditing(){
+  const active = document.activeElement;
+  if(active && active.isContentEditable) active.blur();
+}
+
+function addDraft(list, arr, idx, parent){
+  commitEditing();
+  const node = newNode();
+  drafts.set(node.id, parent ? parent.checked : false);
+  arr.splice(idx, 0, node);
+  if(parent) syncCheckedUpward(list, parent.id);
+  selectedNodeId = node.id;
+  save(); renderDetail();
+  focusNodeName(node.id);
+}
+function addSiblingAfter(list, node){
+  const { arr, idx, parent } = locate(list, node.id);
+  addDraft(list, arr, idx+1, parent);
+}
+
+// 名前を付けずに入力を終えた新規項目を消す
+function discardDraft(list, node, wrap){
+  const { arr, idx, parent } = locate(list, node.id);
+  arr.splice(idx, 1);
+  if(parent){
+    if(parent.children.length === 0) parent.checked = drafts.get(node.id);
+    syncCheckedUpward(list, parent.id);
+  }
+  drafts.delete(node.id);
+  if(selectedNodeId === node.id) selectedNodeId = null;
+  save();
+  // すぐに消すと行がずれ、いま押しているボタンのタップが外れるので、少し待つ
+  wrap.inert = true;
+  setTimeout(()=>{
+    const active = document.activeElement;
+    if(state.currentListId === list.id && !(active && active.isContentEditable)) renderDetail();
+    else wrap.remove();
+  }, 200);
+}
+
+// 画面を描き直さずに選択を移す(描き直すと入力欄が作り直され、1回のタップで編集に入れない)
+function selectNode(list, node, wrap){
+  if(selectedNodeId === node.id) return;
+  selectedNodeId = node.id;
+  treeRoot.querySelectorAll('.node-row.selected').forEach(el => el.classList.remove('selected'));
+  treeRoot.querySelectorAll('.node-toolsrow').forEach(el => el.remove());
+  const row = wrap.querySelector('.node-row');
+  row.classList.add('selected');
+  row.after(buildToolsRow(node, list));
+}
+
 // ===== 画面遷移 =====
 function showLists(){
+  commitEditing();
   state.currentListId = null;
   selectedNodeId = null;
   viewDetail.classList.add('hidden');
@@ -127,6 +184,7 @@ function showLists(){
   save();
 }
 function showDetail(id, focusTitle=false){
+  commitEditing();
   state.currentListId = id;
   selectedNodeId = null;
   viewDetail.classList.remove('hidden');
@@ -320,6 +378,7 @@ detailTitle.addEventListener('keydown', (e)=>{
 
 // ===== 詳細画面 描画 =====
 function renderDetail(){
+  commitEditing();
   const list = findList(state.currentListId);
   if(!list){ showLists(); return; }
   detailTitle.textContent = list.name;
@@ -367,11 +426,6 @@ function renderNode(node, list, depth, isCheckMode){
   row.className = 'node-row' + (node.checked ? ' checked' : '') + (node.id === selectedNodeId ? ' selected' : '');
 
   const hasChildren = node.children.length>0;
-  const loc = locate(list, node.id);
-  const canUp = loc.idx > 0;
-  const canDown = loc.idx < loc.arr.length - 1;
-  const canOutdent = loc.parent !== null; // ルート直下なら上の階層はない
-  const canIndent = loc.idx > 0; // 直前の兄弟がいないと子にできない
 
   row.innerHTML = `
     ${hasChildren ? `<button class="node-toggle-collapse">${node.collapsed?'▶':'▼'}</button>` : '<span style="width:34px;flex-shrink:0"></span>'}
@@ -384,12 +438,7 @@ function renderNode(node, list, depth, isCheckMode){
 
   // タップでこの項目を選択状態にする(選択中の項目だけ下に操作ボタンを出す/チェックモードでは無効)
   if(!isCheckMode){
-    row.addEventListener('click', ()=>{
-      if(selectedNodeId !== node.id){
-        selectedNodeId = node.id;
-        renderDetail();
-      }
-    });
+    row.addEventListener('click', ()=> selectNode(list, node, wrap));
   }
 
   if(hasChildren){
@@ -419,19 +468,28 @@ function renderNode(node, list, depth, isCheckMode){
     });
   }else{
     nameEl.addEventListener('blur', ()=>{
+      if(!locate(list, node.id)) return; // すでに消した項目
       const val = nameEl.textContent.trim();
-      node.name = val || '無題の項目';
+      if(!val && drafts.has(node.id)){ discardDraft(list, node, wrap); return; }
+      if(val){ node.name = val; drafts.delete(node.id); }
       nameEl.textContent = node.name;
       save();
     });
     nameEl.addEventListener('keydown', (e)=>{
-      if(e.key === 'Enter'){ e.preventDefault(); nameEl.blur(); }
+      if(e.key !== 'Enter') return;
+      if(e.isComposing || e.keyCode === 229) return; // 日本語変換を確定するEnter(Safariは229で届く)
+      e.preventDefault();
+      if(nameEl.textContent.trim()) addSiblingAfter(list, node);
+      else nameEl.blur();
     });
   }
 
   row.querySelector('.act-del').addEventListener('click', (e)=>{
     e.stopPropagation(); // 消した項目を選択状態にしない
-    const { arr, parent } = locate(list, node.id);
+    commitEditing();
+    const loc = locate(list, node.id);
+    if(!loc) return; // 空の新規項目は、入力を終えた時点で消えている
+    const { arr, parent } = loc;
     const restore = takeOut(arr, node.id);
     if(parent) syncCheckedUpward(list, parent.id);
     save(); renderDetail();
@@ -443,87 +501,7 @@ function renderNode(node, list, depth, isCheckMode){
 
   wrap.appendChild(row);
 
-  // ===== 移動・階層操作・追加ボタン(選択中の項目だけ表示/チェックモードでは非表示) =====
-  if(!isCheckMode && node.id === selectedNodeId){
-    const toolsrow = document.createElement('div');
-    toolsrow.className = 'node-toolsrow';
-    toolsrow.innerHTML = `
-      <button class="tool-btn act-up" title="上へ移動" ${canUp?'':'disabled'}>↑</button>
-      <button class="tool-btn act-down" title="下へ移動" ${canDown?'':'disabled'}>↓</button>
-      <button class="tool-btn act-outdent" title="上の階層へ移動" ${canOutdent?'':'disabled'}>⇤</button>
-      <button class="tool-btn act-indent" title="ひとつ上の項目の子にする" ${canIndent?'':'disabled'}>⇥</button>
-      <span class="tool-sep"></span>
-      <button class="tool-btn tool-btn-text act-add-sibling" title="同じ階層に項目を追加">＋同階層</button>
-      <button class="tool-btn tool-btn-text act-add-child" title="子項目として追加">＋子項目</button>
-    `;
-
-    toolsrow.querySelector('.act-up').addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const l = locate(list, node.id);
-      if(l.idx > 0){
-        [l.arr[l.idx-1], l.arr[l.idx]] = [l.arr[l.idx], l.arr[l.idx-1]];
-        save(); renderDetail();
-      }
-    });
-    toolsrow.querySelector('.act-down').addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const l = locate(list, node.id);
-      if(l.idx < l.arr.length-1){
-        [l.arr[l.idx+1], l.arr[l.idx]] = [l.arr[l.idx], l.arr[l.idx+1]];
-        save(); renderDetail();
-      }
-    });
-    toolsrow.querySelector('.act-outdent').addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const l = locate(list, node.id);
-      if(!l.parent) return; // すでにルート直下
-      const oldParentId = l.parent.id;
-      const grand = locate(list, l.parent.id);
-      const [moved] = l.arr.splice(l.idx, 1);
-      grand.arr.splice(grand.idx+1, 0, moved);
-      syncCheckedUpward(list, oldParentId);
-      save(); renderDetail();
-    });
-    toolsrow.querySelector('.act-indent').addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const l = locate(list, node.id);
-      if(l.idx === 0) return; // 直前の兄弟がいない
-      const prevSibling = l.arr[l.idx-1];
-      const [moved] = l.arr.splice(l.idx, 1);
-      prevSibling.children.push(moved);
-      prevSibling.collapsed = false;
-      syncCheckedUpward(list, prevSibling.id);
-      save(); renderDetail();
-    });
-
-    const addSiblingBtn = toolsrow.querySelector('.act-add-sibling');
-    addSiblingBtn.addEventListener('click', guardAddClick, true);
-    addSiblingBtn.addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const l = locate(list, node.id);
-      const child = newNode();
-      l.arr.splice(l.idx+1, 0, child);
-      if(l.parent) syncCheckedUpward(list, l.parent.id);
-      selectedNodeId = child.id;
-      save(); renderDetail();
-      focusNodeName(child.id);
-    });
-
-    const addChildBtn = toolsrow.querySelector('.act-add-child');
-    addChildBtn.addEventListener('click', guardAddClick, true);
-    addChildBtn.addEventListener('click', (e)=>{
-      e.stopPropagation();
-      const child = newNode();
-      node.children.push(child);
-      node.collapsed = false;
-      syncCheckedUpward(list, node.id);
-      selectedNodeId = child.id;
-      save(); renderDetail();
-      focusNodeName(child.id);
-    });
-
-    wrap.appendChild(toolsrow);
-  }
+  if(!isCheckMode && node.id === selectedNodeId) wrap.appendChild(buildToolsRow(node, list));
 
   if(hasChildren && !node.collapsed){
     const childWrap = document.createElement('div');
@@ -541,23 +519,84 @@ function renderNode(node, list, depth, isCheckMode){
   return wrap;
 }
 
-function focusNodeName(nodeId){
-  requestAnimationFrame(()=>{
-    const el = treeRoot.querySelector(`[data-id="${nodeId}"] > .node-row > .node-name`);
-    if(el){
-      el.focus();
-      document.execCommand('selectAll', false, null);
-    }
+// 移動・階層操作・追加のボタン(選択中の項目だけに出す)
+function buildToolsRow(node, list){
+  const loc = locate(list, node.id);
+  const canUp = loc.idx > 0;
+  const canDown = loc.idx < loc.arr.length - 1;
+  const canOutdent = loc.parent !== null; // ルート直下なら上の階層はない
+  const canIndent = loc.idx > 0; // 直前の兄弟がいないと子にできない
+
+  const toolsrow = document.createElement('div');
+  toolsrow.className = 'node-toolsrow';
+  toolsrow.innerHTML = `
+    <button class="tool-btn act-up" title="上へ移動" ${canUp?'':'disabled'}>↑</button>
+    <button class="tool-btn act-down" title="下へ移動" ${canDown?'':'disabled'}>↓</button>
+    <button class="tool-btn act-outdent" title="上の階層へ移動" ${canOutdent?'':'disabled'}>⇤</button>
+    <button class="tool-btn act-indent" title="ひとつ上の項目の子にする" ${canIndent?'':'disabled'}>⇥</button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn tool-btn-text act-add-sibling" title="同じ階層に項目を追加">＋同階層</button>
+    <button class="tool-btn tool-btn-text act-add-child" title="子項目として追加">＋子項目</button>
+  `;
+
+  // 入力中の名前を確定してから動かす。空の新規項目なら確定の時点で消えるので、何もしない
+  const onMove = (selector, move)=>{
+    toolsrow.querySelector(selector).addEventListener('click', ()=>{
+      commitEditing();
+      const l = locate(list, node.id);
+      if(!l) return;
+      move(l);
+      save(); renderDetail();
+    });
+  };
+  onMove('.act-up', l=>{
+    if(l.idx > 0) [l.arr[l.idx-1], l.arr[l.idx]] = [l.arr[l.idx], l.arr[l.idx-1]];
   });
+  onMove('.act-down', l=>{
+    if(l.idx < l.arr.length-1) [l.arr[l.idx+1], l.arr[l.idx]] = [l.arr[l.idx], l.arr[l.idx+1]];
+  });
+  onMove('.act-outdent', l=>{
+    if(!l.parent) return; // すでにルート直下
+    const grand = locate(list, l.parent.id);
+    l.arr.splice(l.idx, 1);
+    grand.arr.splice(grand.idx+1, 0, node);
+    syncCheckedUpward(list, l.parent.id);
+  });
+  onMove('.act-indent', l=>{
+    if(l.idx === 0) return; // 直前の兄弟がいない
+    const prevSibling = l.arr[l.idx-1];
+    l.arr.splice(l.idx, 1);
+    prevSibling.children.push(node);
+    prevSibling.collapsed = false;
+    syncCheckedUpward(list, prevSibling.id);
+  });
+
+  const addSiblingBtn = toolsrow.querySelector('.act-add-sibling');
+  addSiblingBtn.addEventListener('click', guardAddClick, true);
+  addSiblingBtn.addEventListener('click', ()=> addSiblingAfter(list, node));
+
+  const addChildBtn = toolsrow.querySelector('.act-add-child');
+  addChildBtn.addEventListener('click', guardAddClick, true);
+  addChildBtn.addEventListener('click', ()=>{
+    node.collapsed = false;
+    addDraft(list, node.children, node.children.length, node);
+  });
+
+  return toolsrow;
+}
+
+// iPhoneのキーボードを閉じさせないため、操作の処理の中で(待たずに)フォーカスを移す
+function focusNodeName(nodeId){
+  const el = treeRoot.querySelector(`[data-id="${nodeId}"] > .node-row > .node-name`);
+  if(el){
+    el.focus();
+    document.execCommand('selectAll', false, null);
+  }
 }
 
 document.getElementById('btn-add-root-item').addEventListener('click', ()=>{
   const list = findList(state.currentListId);
-  const child = newNode();
-  list.items.push(child);
-  selectedNodeId = child.id;
-  save(); renderDetail();
-  focusNodeName(child.id);
+  addDraft(list, list.items, list.items.length, null);
 });
 
 document.querySelectorAll('.seg-btn').forEach(btn=>{
