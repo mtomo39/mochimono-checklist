@@ -1,11 +1,37 @@
+/* 色の値は、ライトモードがv17と同じ */
 :root{
+  color-scheme:light dark;
   --bg:            #F2F2F7;
   --card:          #FFFFFF;
   --text:          #1C1C1E;
   --text-secondary:#8E8E93;
   --separator:     rgba(60,60,67,0.29);
   --accent:        #007AFF;
+  --danger:        #FF3B30;
+  --muted:         #C7C7CC;
+  --fill:          #E5E5EA;
+  --fill-light:    #F2F2F7;
+  --seg-active:    #FFFFFF;
+  --selected:      #EAF3FF;
+  --notice:        #FFF4CE;
   --radius: 10px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:            #000000;
+    --card:          #1C1C1E;
+    --text:          #FFFFFF;
+    --text-secondary:#98989F;
+    --separator:     rgba(84,84,88,0.65);
+    --accent:        #0A84FF;
+    --danger:        #FF453A;
+    --muted:         #636366;
+    --fill:          #39393D;
+    --fill-light:    #2C2C2E;
+    --seg-active:    #636366;
+    --selected:      #1B2B40;
+    --notice:        #4A3B00;
+  }
 }
 
 *{ box-sizing:border-box; -webkit-font-smoothing:antialiased; }
@@ -24,7 +50,7 @@ html,body{
 /* ---- 画面上部のお知らせ ---- */
 .notice{
   margin-top:12px; padding:12px 14px; border-radius:var(--radius);
-  background:#FFF4CE; font-size:.88rem;
+  background:var(--notice); font-size:.88rem;
 }
 .notice p{ margin:0 0 8px; }
 .notice .mini-btn{ font-size:.88rem; padding:6px 0; margin-right:20px; }
@@ -40,7 +66,7 @@ html,body{
   margin-top:2px; font-family:-apple-system, monospace;
 }
 .detail-title-bar h1{ cursor:text; border-radius:6px; padding:2px 4px; margin:0 -4px; }
-.detail-title-bar h1:empty::before{ content:attr(data-placeholder); color:#C7C7CC; }
+.detail-title-bar h1:empty::before{ content:attr(data-placeholder); color:var(--muted); }
 .detail-title-bar h1:focus{ background:var(--card); box-shadow:0 0 0 2px var(--accent); }
 
 /* ---- ナビゲーションバー(戻る) ---- */
@@ -76,7 +102,7 @@ html,body{
   cursor:pointer;
 }
 .list-row:last-child{ border-bottom:none; }
-.list-row:active{ background:#F2F2F7; }
+.list-row:active{ background:var(--fill-light); }
 
 .list-icon{
   width:29px; height:29px; border-radius:50%;
@@ -88,18 +114,18 @@ html,body{
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .list-row .lr-count{ color:var(--text-secondary); font-size:1rem; }
-.list-row .lr-chevron{ color:#C7C7CC; font-size:1rem; margin-left:2px; }
+.list-row .lr-chevron{ color:var(--muted); font-size:1rem; margin-left:2px; }
 .list-row .lr-move{
   background:none; border:none; color:var(--accent); font-size:.9rem;
   cursor:pointer; padding:4px 4px; opacity:.85;
 }
-.list-row .lr-move:disabled{ color:#C7C7CC; opacity:.4; cursor:default; }
+.list-row .lr-move:disabled{ color:var(--muted); opacity:.4; cursor:default; }
 
 .list-row .lr-del{
   background:none; border:none; color:var(--text-secondary); font-size:1rem;
   cursor:pointer; opacity:.55; padding:2px 2px 2px 6px;
 }
-.list-row .lr-del:hover{ opacity:1; color:#FF3B30; }
+.list-row .lr-del:hover{ opacity:1; color:var(--danger); }
 
 /* ---- 追加行(＋ 新しいリスト / ＋ 新規項目) ---- */
 .add-row{
@@ -127,20 +153,20 @@ html,body{
 /* ---- 進捗バー ---- */
 .progress-wrap{ display:flex; align-items:center; gap:10px; margin:2px 4px 14px; }
 .progress-bar{
-  flex:1; height:6px; border-radius:3px; background:#E5E5EA; overflow:hidden;
+  flex:1; height:6px; border-radius:3px; background:var(--fill); overflow:hidden;
 }
 .progress-fill{ height:100%; background:var(--accent); width:0%; transition:width .25s ease; }
 #progress-label{ font-size:.82rem; color:var(--text-secondary); min-width:42px; text-align:right; }
 
 /* ---- セグメントコントロール ---- */
 .segmented{
-  display:flex; background:#E5E5EA; border-radius:9px; padding:2px; margin:0 4px 16px;
+  display:flex; background:var(--fill); border-radius:9px; padding:2px; margin:0 4px 16px;
 }
 .seg-btn{
   flex:1; padding:6px; font-size:.85rem; font-family:inherit; font-weight:500;
   background:transparent; border:none; border-radius:7px; cursor:pointer; color:var(--text);
 }
-.seg-btn.active{ background:var(--card); box-shadow:0 1px 2px rgba(0,0,0,0.12); }
+.seg-btn.active{ background:var(--seg-active); box-shadow:0 1px 2px rgba(0,0,0,0.12); }
 
 /* リスト全体のチェック一括操作 */
 .list-clear-row{
@@ -154,31 +180,28 @@ html,body{
 
 .node-row{
   display:flex; align-items:center; gap:10px;
-  padding:10px 14px;
+  padding:10px 14px 10px var(--indent);
 }
-.node.last-in-group > .node-toolsrow,
-.node.last-in-group > .node-subrow{ border-bottom:none; }
-
-.node.depth-0 > .node-row{ padding-left:14px; }
-.node.depth-1 > .node-row{ padding-left:34px; }
-.node.depth-2 > .node-row{ padding-left:54px; }
-.node.depth-3 > .node-row{ padding-left:74px; }
+.node.last-in-group > .node-toolsrow{ border-bottom:none; }
 
 .node-toggle-collapse{
-  background:none; border:none; font-size:1.05rem; color:#8E8E93;
+  background:none; border:none; font-size:1.05rem; color:var(--text-secondary);
   width:34px; height:34px; flex-shrink:0; cursor:pointer;
   padding:0; margin:-6px 0 -6px -8px;
   display:flex; align-items:center; justify-content:center;
   border-radius:8px;
 }
-.node-toggle-collapse:active{ background:#E5E5EA; }
+.node-toggle-collapse:active{ background:var(--fill); }
+/* チェックの押せる範囲が広いので、隣の操作を手前に置いて優先する */
+.node-toggle-collapse, .node-name{ position:relative; z-index:1; }
 
 /* ---- チェックサークル(SF Symbols風) ---- */
 .check-circle{
   width:22px; height:22px; border-radius:50%; flex-shrink:0;
-  border:2px solid #C7C7CC; background:none; padding:0; cursor:pointer;
+  border:2px solid var(--muted); background:none; padding:0; cursor:pointer;
   display:flex; align-items:center; justify-content:center; position:relative;
 }
+.check-circle::before{ content:''; position:absolute; inset:-13px; } /* 押せる範囲だけ約44pxに広げる */
 .check-circle.checked{
   border-color:var(--accent); background:var(--accent);
 }
@@ -190,52 +213,40 @@ html,body{
   flex:1; font-size:.98rem; word-break:break-word;
   outline:none; border-radius:5px; padding:1px 3px; margin:-1px -3px;
 }
-.node-name:empty::before{ content:attr(data-placeholder); color:#C7C7CC; }
-.node-name:focus{ box-shadow:0 0 0 2px var(--accent); background:#fff; }
+.node-name:empty::before{ content:attr(data-placeholder); color:var(--muted); }
+.node-name:focus{ box-shadow:0 0 0 2px var(--accent); background:var(--card); }
 .node-row.checked .node-name{ color:var(--text-secondary); text-decoration:line-through; }
-.node-row.selected{ background:#EAF3FF; }
+.node-row.selected{ background:var(--selected); }
 
 .node-count{
   font-size:.78rem; color:var(--text-secondary);
-  background:#F2F2F7; border-radius:6px; padding:2px 7px; white-space:nowrap; flex-shrink:0;
+  background:var(--fill-light); border-radius:6px; padding:2px 7px; white-space:nowrap; flex-shrink:0;
 }
 
 .act-del{
   background:none; border:none; font-size:.9rem; color:var(--text-secondary);
   cursor:pointer; padding:4px 5px; opacity:.6; flex-shrink:0;
 }
-.act-del:hover{ opacity:1; color:#FF3B30; }
+.act-del:hover{ opacity:1; color:var(--danger); }
 
 .node-children{ }
 
 /* ---- 移動・階層・追加のツール行 ---- */
 .node-toolsrow{
   display:flex; align-items:center; gap:4px; flex-wrap:wrap;
-  padding:0 14px 8px 40px;
+  padding:0 14px 8px var(--indent);
   border-bottom:0.5px solid var(--separator);
 }
-.node.depth-0 > .node-toolsrow{ padding-left:14px; }
-.node.depth-1 > .node-toolsrow{ padding-left:34px; }
-.node.depth-2 > .node-toolsrow{ padding-left:54px; }
-.node.depth-3 > .node-toolsrow{ padding-left:74px; }
 
 .tool-btn{
-  background:#F2F2F7; border:none; border-radius:7px;
+  background:var(--fill-light); border:none; border-radius:7px;
   color:var(--accent); font-family:inherit; font-size:.85rem; font-weight:600;
   padding:5px 9px; cursor:pointer; line-height:1;
 }
-.tool-btn:disabled{ color:#C7C7CC; opacity:.5; cursor:default; }
+.tool-btn:disabled{ color:var(--muted); opacity:.5; cursor:default; }
 .tool-btn-text{ font-size:.75rem; font-weight:500; }
 .tool-sep{ flex:1 1 0; min-width:2px; }
 
-.node-subrow{
-  display:flex; gap:14px; padding:0 14px 8px 40px; flex-wrap:wrap;
-  border-bottom:0.5px solid var(--separator);
-}
-.node.depth-0 .node-subrow{ padding-left:14px; }
-.node.depth-1 .node-subrow{ padding-left:34px; }
-.node.depth-2 .node-subrow{ padding-left:54px; }
-.node.depth-3 .node-subrow{ padding-left:74px; }
 .mini-btn{
   font-size:.75rem; padding:0; border:none; background:none; color:var(--accent); cursor:pointer; font-family:inherit;
 }
@@ -262,7 +273,7 @@ html,body{
   background:none; border:none; border-top:0.5px solid var(--separator);
   color:var(--accent); font-size:1rem; font-family:inherit;
 }
-.dialog-btn.danger{ color:#FF3B30; }
+.dialog-btn.danger{ color:var(--danger); }
 
 /* ---- 削除の取り消し ---- */
 .undo-bar{

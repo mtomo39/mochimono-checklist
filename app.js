@@ -419,7 +419,9 @@ function markLastInGroup(nodeEl){
 
 function renderNode(node, list, depth, isCheckMode){
   const wrap = document.createElement('div');
-  wrap.className = `node depth-${depth}`;
+  wrap.className = 'node';
+  // 深い階層でも名前の幅が残るよう、5階層目からは字下げを小さくする
+  wrap.style.setProperty('--indent', `${14 + 20*Math.min(depth,3) + 8*Math.max(depth-3,0)}px`);
   wrap.dataset.id = node.id;
 
   const row = document.createElement('div');
